@@ -4,9 +4,13 @@
 
 ## 点表
 
-按每条总线分别整理。参考 [示例点表](../assets/example-map.json)，运行 [校验脚本](../scripts/Test-Map.ps1) 的 -Path 参数。Source 可用 Simulation、Offline 或 Field，只有真实读回才标 Field。按站分别列唯一标识、站号、已审核读取块及点位。Function 为数值 1 或 3，Offset 为零基十进制，Type 为 Bit、Int16 或 UInt16。Scale 将原始值换算至标注单位。Role 使用 Measurement、Feedback、Heartbeat、CommandEcho 或 Step。另存原软元件、证据位置、量程、权限和关联反馈。无效、重复、缺失、跨块或越界先修正，不按相似项目猜值。静态覆盖只说明内部一致。
+按每条总线分别整理。参考 [示例点表](../assets/example-map.json)，运行 [校验脚本](../scripts/Test-Map.ps1) 的 -Path 参数。Source 可用 Simulation、Offline 或 Field，Field 仅表示经审核、计划用于现场读取的点表，不能作为读回成功证据。按站分别列唯一标识、站号、已审核读取块及点位。Function 为数值 1 或 3，Offset 为零基十进制，Type 为 Bit、Int16 或 UInt16。Scale 将原始值换算至标注单位。Role 使用 Measurement、Feedback、Heartbeat、CommandEcho 或 Step。另存原软元件、证据位置、量程、权限和关联反馈。无效、重复、缺失、跨块或越界先修正，不按相似项目猜值。静态覆盖只说明内部一致。
 
-模板读通道在 src/Acquisition.cs，搭配 Readback.cs 校验站号、功能码、长度、CRC、位序和字序。tests/replay-map.json 是专用测试夹具。新增实际通道需独立实现 IReadChannel，按白名单生成请求、处理分片与异常帧、设置读写超时和取消，在后台串行独占链路。当前只提供回放，新增通道默认 Unverified。先核对在线证据再定义现场来源。每轮完整校验后一次性发布。断线时立即撤销显示有效性，独立看门狗按单调时钟检查是否过期，停止轮询也必须能失效。切换配置时取消旧任务、关闭资源、清空缓存和统计，重连只恢复读取。
+RTU 回放通道在 Devices/Acquisition.cs，搭配 Readback.cs 校验站号、功能码、长度、CRC、位序和字序。tests/replay-map.json 是专用测试夹具。新增串口通道需独立实现 IReadChannel，按白名单生成请求、处理分片与异常帧、设置读写超时和取消，在后台串行独占链路。RTU 只提供回放，新增通道默认 Unverified。先核对在线证据再定义现场来源。每轮完整校验后一次性发布。断线时立即撤销显示有效性，独立看门狗按单调时钟检查是否过期，停止轮询也必须能失效。切换配置时取消旧任务、关闭资源、清空缓存和统计，重连只恢复读取。
+
+## TCP 只读监控
+
+Devices/TcpReader.cs 只读 01 和 03 功能码。每个连接顺序采集多个站，使用 MBAP 头匹配请求。测试注入分片、超时、错误事务号和断线，失败整轮丢弃，释放连接后延时重读。Services/StationMonitor.cs 向 WPF 和 WinForms 提供独立只读视图，未核实设备身份前不可据此执行动作。通过网关读取转发缓存时配置每站独立心跳，按采样周期复核 3.5 秒过期值。Reader 控制台仅输出协议结果，未套用显示层心跳判定。授权接入前按示例字段的大小写整理点表并先跑 Test-Map.ps1。
 
 ## 顺序与操作
 

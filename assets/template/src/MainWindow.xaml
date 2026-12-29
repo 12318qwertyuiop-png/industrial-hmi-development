@@ -5,7 +5,7 @@
 </Window.Resources>
 <Grid Margin="26,18,14,10">
 <Grid.RowDefinitions><RowDefinition Height="70"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-<DockPanel Margin="0,0,12,12">
+<DockPanel Margin="0,0,12,12"><Button DockPanel.Dock="Right" Visibility="Collapsed" Name="Share" Margin="12,8,0,8" Content="只读二维码"/>
 <TextBlock DockPanel.Dock="Right" Text="●   离线仿真   /   未连接 PLC" Foreground="#F4C574" VerticalAlignment="Center"/>
 <TextBlock x:Name="Heading" FontWeight="Bold" FontSize="26" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
 </DockPanel>

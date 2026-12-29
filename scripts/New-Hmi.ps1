@@ -1,10 +1,11 @@
-param([Parameter(Mandatory)][string]$Destination,
+﻿param([Parameter(Mandatory)][string]$Destination,
 [ValidatePattern('^[A-Z][A-Za-z0-9_]{1,48}$')][string]$Name='PlantDemo',
+[ValidateSet('Wpf','WinForms')][string]$Ui='Wpf',
 [string]$Title,[ValidateSet('Pump','Fill')][string]$Profile='Pump',
 [string[]]$Units,[double]$Target=-1,[double]$Limit=-1)
 $ErrorActionPreference='Stop'
 & "$PSScriptRoot\Environment.ps1"
-if($Name -cnotmatch '^[A-Z][A-Za-z0-9_]{1,48}$' -or $Name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|System|Microsoft|SQLitePCL)$'){throw '请使用大写字母开头的英文工程名，避开系统名称'}
+if($Name -cnotmatch '^[A-Z][A-Za-z0-9_]{1,48}$' -or $Name -match '^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|Domain|Services|Storage|Devices|Reader|Checks|Hmi|Windows|System|Microsoft|SQLitePCL)$'){throw '请使用大写字母开头的英文工程名，避开系统名称'}
 $pump=$Profile -eq 'Pump'
 if($pump){
  $Profile='Pump'
@@ -25,17 +26,23 @@ if(Test-Path -LiteralPath $root){throw '目标已存在，拒绝覆盖。维护�
 $source=(Resolve-Path "$PSScriptRoot\..\assets\template").Path
 New-Item -ItemType Directory -Path $root -ErrorAction Stop|Out-Null
 $utf=[Text.UTF8Encoding]::new($false)
-foreach($part in 'src','tests'){
+foreach($part in 'Domain','Devices','Storage','Services','Reader','src','tests'){
  $to=Join-Path $root $part
  [IO.Directory]::CreateDirectory($to)|Out-Null
  foreach($f in Get-ChildItem -File -LiteralPath (Join-Path $source $part)){
+  if($part -eq 'src' -and $Ui -eq 'WinForms' -and $f.Name -like 'MainWindow*'){continue}
   $data=[IO.File]::ReadAllText($f.FullName).Replace('PlantApp',$Name)
+  if($f.Name -eq 'Hmi.csproj' -and $Ui -eq 'WinForms'){$data=$data.Replace('UseWPF','UseWindowsForms')}
   [IO.File]::WriteAllText((Join-Path $to $f.Name),$data,$utf)
  }
 }
+if($Ui -eq 'WinForms'){
+ $form=[IO.File]::ReadAllText((Join-Path $source 'Forms/Dashboard.cs')).Replace('PlantApp',$Name)
+ [IO.File]::WriteAllText((Join-Path $root 'src/Dashboard.cs'),$form,$utf)
+}
 $config=[ordered]@{Title=$Title;Profile=$Profile;Units=$Units;Target=$Target;Limit=$Limit}
 [IO.File]::WriteAllText((Join-Path $root 'src\station.json'),($config|ConvertTo-Json),$utf)
-[IO.File]::WriteAllText((Join-Path $root "$Name.slnx"),'<Solution><Project Path="src/Hmi.csproj" /><Project Path="tests/Checks.csproj" /></Solution>',$utf)
+[IO.File]::WriteAllText((Join-Path $root "$Name.slnx"),'<Solution><Project Path="Reader/Reader.csproj" /><Project Path="Domain/Domain.csproj" /><Project Path="Devices/Devices.csproj" /><Project Path="Services/Services.csproj" /><Project Path="Storage/Storage.csproj" /><Project Path="src/Hmi.csproj" /><Project Path="tests/Checks.csproj" /></Solution>',$utf)
 Copy-Item -LiteralPath "$PSScriptRoot\..\assets\example-map.json" -Destination (Join-Path $root "tests\replay-map.json")
 Copy-Item -LiteralPath "$source\使用说明.md" -Destination $root
 Write-Host "已创建 $Profile 工程 $root"

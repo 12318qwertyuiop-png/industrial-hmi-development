@@ -19,4 +19,6 @@ var crc=Readback.Crc(b.AsSpan(0,5));b[5]=(byte)crc;b[6]=(byte)(crc>>8);
 Test(Readback.Decode(b,1,3,1,true)[0]==-32768,"signed word");
 void Reject(int id){try{Readback.Decode(b,id,3,1);throw new Exception();}catch(InvalidDataException){Test(true,"reject "+id);}}
 Reject(2); b[3]++;Reject(1);
+await NetworkTest.Run(Test);
+await PreviewTest.Run(Test);
 await ReplayTest.Run("tests/replay-map.json",Test);

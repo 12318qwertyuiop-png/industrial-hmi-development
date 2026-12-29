@@ -1,4 +1,4 @@
 interface:
-  display_name: "工业上位机完整工程开发"
+  display_name: "工业上位机完整工程开发 V2.0"
   short_description: "从设备需求或 PLC 工程生成可运行的 Windows 上位机并完成离线验收"
   default_prompt: "使用 $industrial-hmi-development 为双泵恒压供水生成完整上位机，先离线仿真并打包。"

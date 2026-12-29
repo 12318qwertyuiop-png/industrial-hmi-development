@@ -7,10 +7,10 @@ $p=Join-Path $Root '双泵'
 $f=Join-Path $Root '五站灌装'
 & "$PSScriptRoot\New-Hmi.ps1" -Destination $p -Name AquaLab
 & "$PSScriptRoot\Build-Hmi.ps1" -Project $p -Output "$Root\双泵验收" -Offline:$Offline
-& "$PSScriptRoot\New-Hmi.ps1" -Destination $f -Name BottleLab -Profile Fill -Title '五站瓶装生产线' -Units '进瓶','定位','灌装','旋盖','出料' -Target 18 -Limit 36
+& "$PSScriptRoot\New-Hmi.ps1" -Destination $f -Name BottleLab -Ui WinForms -Profile Fill -Title '五站瓶装生产线' -Units '进瓶','定位','灌装','旋盖','出料' -Target 18 -Limit 36
 & "$PSScriptRoot\Build-Hmi.ps1" -Project $f -Output "$Root\灌装验收" -Offline:$Offline
 # 给刚生成的测试工程增加一个新业务属性，并用实际运行结果回归。
-$src=Join-Path $f 'src\Process.cs'
+$src=Join-Path $f 'Domain\Process.cs'
 $test=Join-Path $f 'tests\Program.cs'
 $utf=[Text.UTF8Encoding]::new($false)
 [IO.File]::WriteAllText($src,[IO.File]::ReadAllText($src).Replace('public int Products {','public int FullBoxes => Products / 6; public int Products {'),$utf)

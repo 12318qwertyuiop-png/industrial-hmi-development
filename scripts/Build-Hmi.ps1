@@ -23,7 +23,10 @@ try{
  Invoke-HmiDotnet restore $sln[0].Name @opt
  Invoke-HmiDotnet build $sln[0].Name --no-restore -c Release
  Invoke-HmiDotnet run --project tests/Checks.csproj -c Release --no-build -- src/station.json
- Invoke-HmiDotnet publish src/Hmi.csproj --no-restore -c Release -o $pub
+ Invoke-HmiDotnet publish src/Hmi.csproj --no-restore -c Release -o $pub '-p:DebugType=None' '-p:DebugSymbols=false'
+ if(Test-Path -LiteralPath 'Reader/Reader.csproj'){
+  Invoke-HmiDotnet publish Reader/Reader.csproj --no-restore -c Release -o (Join-Path $pub 'Reader') '-p:DebugType=None' '-p:DebugSymbols=false'
+ }
  Copy-Item -LiteralPath '使用说明.md' -Destination $pub
  $audit=Join-Path $outDir 'audit'
  $proc=Start-Process -FilePath (Join-Path $pub "$name.exe") -WorkingDirectory $pub -WindowStyle Hidden -ArgumentList ('--audit "'+$audit+'"') -PassThru -RedirectStandardError (Join-Path $outDir 'stderr.log')

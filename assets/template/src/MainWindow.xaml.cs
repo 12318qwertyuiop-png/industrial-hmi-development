@@ -9,7 +9,7 @@ using System.Windows.Threading;
 namespace PlantApp;
 public partial class MainWindow : Window
 {
-    readonly Simulator sim;
+    readonly Simulator sim; readonly Session session;
     readonly Journal journal;
     readonly List<double> samples=new();
     readonly DispatcherTimer timer=new(){Interval=TimeSpan.FromSeconds(1)};
@@ -17,10 +17,10 @@ public partial class MainWindow : Window
     Config C=>sim.C;
     string FaultName=>C.Pump?"低液位":"缺料";
     string Unit=>C.Pump?"MPa":"瓶/min";
-    public MainWindow(Config c,Journal db)
+    public MainWindow(Config c,Journal db,Session context)
     {
         InitializeComponent();
-        journal=db; sim=new(c);
+        journal=db; session=context; sim=context.Sim;
         if(db.Last() is double old && old>0 && old<=c.Limit) sim.Set(old);
         Title=Heading.Text=c.Title;
         Entry.Text=sim.Target.ToString();
@@ -47,14 +47,14 @@ public partial class MainWindow : Window
     }
     void Record(string message)
     {
-        journal.Add(message,sim.Target);
+        session.Record(message);
         Events.ItemsSource=journal.Recent();
         Hint.Text=message;
         Refresh();
     }
     void Advance()
     {
-        sim.Tick();samples.Add(sim.Value);
+        session.Advance();samples.Add(sim.Value);
         if(samples.Count>60)samples.RemoveAt(0);
         Refresh();
     }
@@ -87,6 +87,17 @@ public partial class MainWindow : Window
         for(int i=0;i<60;i++){if(i==30){Entry.Text=(C.Limit*.8).ToString();Click(Apply);} Advance();}
         if(sim.Value<=0||Trend.Points.Count!=60||(!C.Pump&&C.Limit>=2&&sim.Products==0))throw new Exception("趋势或计数");
         UpdateLayout();
+        var bounds=units.Concat(new[]{Mode,Start,Stop,Apply,Fault,Confirm}).Select(b=>{
+            var p=b.TranslatePoint(new Point(0,0),this);
+            return new Rect(p.X,p.Y,b.ActualWidth,b.ActualHeight);
+        }).ToArray();
+        File.WriteAllLines(path+".layout.txt",bounds.Select(r=>r.ToString()));
+        for(int i=0;i<bounds.Length;i++){
+            var r=bounds[i];
+            if(r.Width<=0 || r.X<0 || r.Y<0 || r.Right>ActualWidth || r.Bottom>ActualHeight ||
+               bounds.Take(i).Any(a=>Rect.Intersect(a,r).Width>0 && Rect.Intersect(a,r).Height>0))
+                throw new Exception("按钮越界或重叠");
+        }
         var pic=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
         pic.Render(this);
         var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(pic));
@@ -97,6 +108,16 @@ public partial class MainWindow : Window
         bool audit=args.Length==2 && args[0]=="--audit";
         string folder=audit?Path.GetFullPath(args[1]):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"PlantApp");
         try{
+            if(args.FirstOrDefault()=="--read-only"){
+                using var feed=new StationMonitor(args);
+                var screen=new TextBox{IsReadOnly=true,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                    Padding=new Thickness(24),FontSize=17,Background=Brushes.MidnightBlue,Foreground=Brushes.White};
+                var panel=new Window{Title="Modbus TCP · 现场只读监视",Width=800,Height=600,Content=screen};
+                var refresh=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(300)};
+                refresh.Tick+=(_,_)=>{var text=feed.Text;if(text!=screen.Text)screen.Text=text;};
+                refresh.Start();
+                return new Application().Run(panel);
+            }
             Directory.CreateDirectory(folder);
             SQLitePCL.raw.SetProvider(new SQLitePCL.SQLite3Provider_winsqlite3());
             var cfg=JsonSerializer.Deserialize<Config>(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"station.json")))!;
@@ -105,12 +126,27 @@ public partial class MainWindow : Window
             if(audit && File.Exists(file))throw new IOException("测试目录已使用");
             var app=new Application();
             using(var db=new Journal(file)){
-                var w=new MainWindow(cfg,db);
+                using var session=new Session(cfg,db);
+                session.Enable(args);
+                var w=new MainWindow(cfg,db,session);
+                if(session.Link!=null){
+                    var qr=new BitmapImage();
+                    qr.BeginInit();qr.CacheOption=BitmapCacheOption.OnLoad;
+                    qr.StreamSource=new MemoryStream(session.Qr());qr.EndInit();
+                    w.Share.Visibility=Visibility.Visible;
+                    w.Share.Click+=(_,_)=>{
+                        var popup=new Window{Title="扫码只读仿真 · 请勿转发",Owner=w,Width=390,Height=460,WindowStartupLocation=WindowStartupLocation.CenterOwner};
+                        var panel=new StackPanel();
+                        panel.Children.Add(new Image{Source=qr,Height=330});
+                        panel.Children.Add(new TextBox{Text=session.Link,IsReadOnly=true,TextWrapping=TextWrapping.Wrap});
+                        popup.Content=panel;popup.ShowDialog();
+                    };
+                }
                 if(!audit){w.timer.Start();return app.Run(w);}
                 w.Show();w.UpdateLayout();w.Audit(Path.Combine(folder,"preview.png"));w.Close();
             }
             using var check=new Journal(file);
-            if(check.Last()!=cfg.Limit*.8 || check.Recent().Length<8)throw new Exception("持久化");
+            if(check.Last()!=cfg.Limit*.8 || check.Recent().Length<8 || check.Completed()!=1)throw new Exception("持久化");
             File.WriteAllText(Path.Combine(folder,"passed.txt"),"UI + SQLite PASS");
             return 0;
         } catch(Exception e){
