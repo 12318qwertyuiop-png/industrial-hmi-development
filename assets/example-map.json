@@ -1,0 +1,11 @@
+{
+  "Source":"Simulation",
+  "Stations":[
+    {"Id":"Demo","Address":7,"Ranges":[{"Function":3,"Start":100,"Count":2},{"Function":1,"Start":8,"Count":1}],
+     "Tags":[
+       {"Id":"Pressure","Function":3,"Offset":100,"Type":"UInt16","Scale":0.001,"Unit":"MPa","Role":"Measurement"},
+       {"Id":"Beat","Function":3,"Offset":101,"Type":"UInt16","Scale":1,"Unit":"count","Role":"Heartbeat"},
+       {"Id":"Running","Function":1,"Offset":8,"Type":"Bit","Scale":1,"Unit":"bool","Role":"Feedback"}
+     ]}
+  ]
+}
